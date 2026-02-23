@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Radiovegetal - 1984 Studio</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root { --bg: #ffffff; --fg: #000000; --ui-gray: #dcdcdc; }
+        * { box-sizing: border-box; cursor: default; user-select: none; }
+        
+        body { 
+            background-color: #444; font-family: 'Courier New', Courier, monospace; 
+            margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+
+        header { 
+            background: var(--bg); border-bottom: 2px solid var(--fg); 
+            padding: 5px 20px; display: flex; align-items: center; gap: 20px; height: 40px;
+            font-family: 'Press Start 2P', cursive;
+        }
+        .logo { font-size: 14px; border: 2px solid var(--fg); padding: 5px 10px; }
+        .menu-item { font-size: 8px; cursor: pointer; text-decoration: none; color: black; }
+        .menu-item:hover { background: var(--fg); color: var(--bg); }
+        .insta-link { margin-left: auto; font-size: 8px; }
+
+        .main { display: flex; flex: 1; overflow: hidden; }
+
+        .sidebar { 
+            width: 80px; background: var(--ui-gray); border-right: 2px solid var(--fg); 
+            display: flex; flex-direction: column; align-items: center; padding-top: 10px; gap: 4px;
+        }
+        .tool { 
+            width: 70px; height: 35px; border: 1px solid var(--fg); background: white;
+            display: flex; align-items: center; justify-content: center; font-size: 9px; cursor: pointer;
+            text-align: center; font-weight: bold;
+        }
+        .tool.active { background: var(--fg); color: var(--bg); }
+        .size-box { margin-top: 10px; text-align: center; font-size: 9px; font-weight: bold; width: 100%; }
+        input[type=range] { width: 80%; cursor: pointer; }
+
+        .workspace { 
+            flex: 1; display: flex; align-items: center; justify-content: center; 
+            padding: 20px; background: #888; position: relative;
+        }
+        .canvas-wrapper { position: relative; background: white; line-height: 0; }
+        canvas { 
+            border: 2px solid var(--fg); image-rendering: pixelated; 
+            box-shadow: 10px 10px 0px rgba(0,0,0,0.4); cursor: crosshair;
+        }
+        
+        #pixelGrid {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: none;
+            background-size: 20px 20px;
+            background-image: linear-gradient(to right, #ccc 1px, transparent 1px),
+                              linear-gradient(to bottom, #ccc 1px, transparent 1px);
+        }
+
+        .patterns-container {
+            height: 50px; background: white; border-top: 2px solid var(--fg); 
+            display: flex; align-items: center; padding: 0 20px; gap: 15px; position: relative;
+        }
+        .label-texturas { font-family: 'Press Start 2P', cursive; font-size: 8px; }
+        .patterns { display: flex; align-items: center; }
+        .p-tile { 
+            width: 40px; height: 40px; border: 1px solid #ccc; cursor: pointer;
+            image-rendering: pixelated; background-size: 16px;
+        }
+        .p-tile.selected { outline: 3px solid var(--fg); outline-offset: -4px; }
+
+        /* Botão Saiba Mais */
+        .info-btn { 
+            margin-left: auto; font-family: 'Press Start 2P', cursive; 
+            font-size: 7px; cursor: pointer; border-bottom: 1px solid black; 
+        }
+
+        /* Modal Minimalista */
+        #modalInfo {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: white; border: 4px solid black; width: 350px; padding: 25px;
+            position: relative; box-shadow: 15px 15px 0px black;
+        }
+        .modal-close {
+            position: absolute; top: 5px; right: 10px; font-weight: bold; cursor: pointer; font-size: 20px;
+        }
+        .modal-title { font-family: 'Press Start 2P', cursive; font-size: 10px; margin-bottom: 15px; display: block; }
+        .modal-text { font-size: 13px; line-height: 1.5; color: #333; }
+
+        .magic { filter: invert(1) hue-rotate(180deg) saturate(5) !important; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">RADIOVEGETAL</div>
+    <div class="menu-item" onclick="undo()">DESFAZER</div>
+    <div class="menu-item" onclick="save()">SALVAR</div>
+    <div class="menu-item" onclick="clearCanvas()">LIMPAR</div>
+    <a href="https://www.instagram.com/radiovegetal/" target="_blank" class="menu-item insta-link">@RADIOVEGETAL</a>
+</header>
+
+<div class="main">
+    <div class="sidebar">
+        <div class="tool active" id="btn-free" onclick="setTool('free')">LÁPIS</div>
+        <div class="tool" id="btn-pixel" onclick="setTool('pixel')">PIXEL ART</div>
+        <div class="tool" id="btn-b-black" onclick="setTool('fill-black')">BALDE [P]</div>
+        <div class="tool" id="btn-b-gray" onclick="setTool('fill-gray')">BALDE [C]</div>
+        <div class="tool" id="btn-b-white" onclick="setTool('fill-white')">BALDE [B]</div>
+        <div class="tool" id="btn-eraser" onclick="setTool('eraser')">BORRACHA</div>
+        <div class="size-box">TAMANHO<input type="range" id="brushSize" min="1" max="60" value="5"></div>
+    </div>
+
+    <div class="workspace">
+        <div class="canvas-wrapper">
+            <canvas id="canvas" width="800" height="600"></canvas>
+            <div id="pixelGrid"></div>
+        </div>
+    </div>
+</div>
+
+<div class="patterns-container">
+    <span class="label-texturas">TEXTURAS:</span>
+    <div class="patterns" id="patternDock"></div>
+    <span class="info-btn" onclick="toggleModal(true)">SAIBA MAIS</span>
+</div>
+
+<div id="modalInfo">
+    <div class="modal-content">
+        <span class="modal-close" onclick="toggleModal(false)">×</span>
+        <span class="modal-title">RADIOVEGETAL STUDIO</span>
+        <p class="modal-text">
+            Um ambiente de criação focado na pureza da forma. Inspirado na estética binária de 1984, o Studio utiliza texturas tipográficas e padrões de dithering para substituir a cor, forçando o olhar do artista para o contraste e a composição pura.
+        </p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const grid = document.getElementById('pixelGrid');
+    const patternDock = document.getElementById('patternDock');
+    const brushSizeInput = document.getElementById('brushSize');
+    const modal = document.getElementById('modalInfo');
+    
+    let drawing = false;
+    let tool = 'free';
+    let currentPattern = null;
+    let history = [];
+    let keys = {};
+    let lastX = 0, lastY = 0;
+
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    pushHistory();
+
+    const textures = [
+        { name: 'S', draw: p => p.fillRect(0,0,8,8) },
+        { name: 'X', draw: p => { for(let y=0; y<8; y++) for(let x=0; x<8; x++) if((x+y)%2==0) p.fillRect(x,y,1,1); }},
+        { name: 'G', draw: p => { for(let y=0; y<8; y+=2) for(let x=0; x<8; x+=2) p.fillRect(x,y,1,1); }},
+        { name: 'L', draw: p => { for(let y=0; y<8; y+=2) p.fillRect(0,y,8,1); }},
+        { name: 'R', draw: p => { p.font="8px monospace"; p.fillText("R",0,7); }},
+        { name: 'V', draw: p => { p.font="8px monospace"; p.fillText("V",0,7); }}
+    ];
+
+    textures.forEach((t, i) => {
+        const pCanv = document.createElement('canvas');
+        pCanv.width = 8; pCanv.height = 8;
+        const pCtx = pCanv.getContext('2d');
+        pCtx.fillStyle = "white"; pCtx.fillRect(0,0,8,8);
+        pCtx.fillStyle = "black";
+        t.draw(pCtx);
+
+        const tile = document.createElement('div');
+        tile.className = 'p-tile' + (i===0?' selected':'');
+        tile.style.backgroundImage = `url(${pCanv.toDataURL()})`;
+        tile.onclick = () => {
+            document.querySelectorAll('.p-tile').forEach(el => el.classList.remove('selected'));
+            tile.classList.add('selected');
+            currentPattern = ctx.createPattern(pCanv, 'repeat');
+        };
+        patternDock.appendChild(tile);
+        if(i===0) currentPattern = ctx.createPattern(pCanv, 'repeat');
+    });
+
+    function toggleModal(show) { modal.style.display = show ? 'flex' : 'none'; }
+
+    function setTool(t) {
+        tool = t;
+        document.querySelectorAll('.tool').forEach(el => el.classList.remove('active'));
+        document.getElementById('btn-' + t.replace('fill-','b-')).classList.add('active');
+        grid.style.display = (t === 'pixel') ? 'block' : 'none';
+    }
+
+    function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    canvas.onmousedown = (e) => {
+        drawing = true;
+        const pos = getPos(e);
+        [lastX, lastY] = [pos.x, pos.y];
+
+        if(tool.startsWith('fill')) {
+            const color = tool === 'fill-black' ? [0,0,0,255] : tool === 'fill-gray' ? [128,128,128,255] : [255,255,255,255];
+            floodFill(Math.floor(pos.x), Math.floor(pos.y), color);
+            pushHistory();
+        } else if(tool === 'pixel') { drawPixel(pos.x, pos.y); }
+    };
+
+    window.onmousemove = (e) => {
+        if(!drawing || tool.startsWith('fill')) return;
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.strokeStyle = tool === 'eraser' ? 'white' : currentPattern;
+        ctx.lineWidth = brushSizeInput.value;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if(tool === 'free' || tool === 'eraser') {
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        } else if(tool === 'pixel') { drawPixel(pos.x, pos.y); }
+        [lastX, lastY] = [pos.x, pos.y];
+    };
+
+    window.onmouseup = () => { if(drawing) pushHistory(); drawing = false; };
+
+    function drawPixel(x, y) {
+        const size = 20; 
+        const px = Math.floor(x / size) * size;
+        const py = Math.floor(y / size) * size;
+        ctx.fillStyle = currentPattern;
+        ctx.fillRect(px, py, size, size);
+    }
+
+    function floodFill(startX, startY, fillColor) {
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+        const pos = (startY * canvas.width + startX) * 4;
+        const targetColor = [data[pos], data[pos+1], data[pos+2], data[pos+3]];
+        if (colorMatch(targetColor, fillColor)) return;
+        const queue = [[startX, startY]];
+        while(queue.length > 0) {
+            const [x, y] = queue.shift();
+            const cp = (y * canvas.width + x) * 4;
+            if(x >= 0 && x < canvas.width && y >= 0 && y < canvas.height && colorMatch([data[cp], data[cp+1], data[cp+2], data[cp+3]], targetColor)) {
+                data[cp] = fillColor[0]; data[cp+1] = fillColor[1]; data[cp+2] = fillColor[2]; data[cp+3] = fillColor[3];
+                queue.push([x+1, y], [x-1, y], [x, y+1], [x, y-1]);
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+
+    function colorMatch(c1, c2) { return c1[0]===c2[0] && c1[1]===c2[1] && c1[2]===c2[2] && c1[3]===c2[3]; }
+
+    function pushHistory() {
+        if(history.length > 20) history.shift();
+        history.push(canvas.toDataURL());
+    }
+
+    function undo() {
+        if(history.length > 1) {
+            history.pop();
+            const img = new Image();
+            img.src = history[history.length-1];
+            img.onload = () => { ctx.drawImage(img, 0, 0); };
+        }
+    }
+
+    function save() {
+        const a = document.createElement('a');
+        a.download = 'radiovegetal-art.png';
+        a.href = canvas.toDataURL();
+        a.click();
+    }
+
+    function clearCanvas() {
+        ctx.fillStyle = "white";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        pushHistory();
+    }
+
+    window.onkeydown = (e) => {
+        keys[e.key.toLowerCase()] = true;
+        if(e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+        if(keys['control'] && keys['r'] && keys['v']) canvas.classList.toggle('magic');
+    };
+    window.onkeyup = (e) => keys[e.key.toLowerCase()] = false;
+</script>
+</body>
+</html>
